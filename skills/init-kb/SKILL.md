@@ -2,7 +2,6 @@
 name: init-kb
 description: Build the knowledge base (docs/kb/) and .claude/kb-meta.json from the code
 argument-hint: "[--dry-run]"
-disable-model-invocation: true
 ---
 
 Create `docs/kb/` from the real code. Use it when the knowledge base is missing or badly out of date; day-to-day changes go through `/update-kb`. `--dry-run` lists the pages that would be written and stops. Arguments: $ARGUMENTS.

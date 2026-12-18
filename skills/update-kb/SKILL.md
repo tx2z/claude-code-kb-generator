@@ -2,7 +2,6 @@
 name: update-kb
 description: Update the knowledge base (docs/kb/) from the changes since the last analysed commit
 argument-hint: "[--dry-run]"
-disable-model-invocation: true
 ---
 
 Bring `docs/kb/` in line with the code changed since `lastCommitAnalyzed` in `.claude/kb-meta.json`. The knowledge base describes the current state only: no history, no "changed from X to Y". `--dry-run` prints the proposal of step 3 and edits nothing. Arguments: $ARGUMENTS.

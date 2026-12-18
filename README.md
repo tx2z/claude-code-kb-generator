@@ -2,25 +2,25 @@
 
 A Claude Code plugin that builds a small knowledge base in your repository: plain markdown pages that agents read instead of re-reading the code. It also tells you when the pages fall behind the code.
 
-I keep one page per system, feature, integration or process. Each page names its source files and the symbols in them, so an agent can answer "how does invoicing work?" from one short file and then open only the code it needs.
+I keep one page per system, feature, integration or process. Each page names its source files and the symbols in them, so an agent can answer "how does billing work?" from one short file and then open only the code it needs.
 
 ## What it creates
 
 ```
 docs/kb/README.md
-docs/kb/invoicing.md
-docs/kb/catalog.md
+docs/kb/billing.md
+docs/kb/customers.md
 docs/kb/auth.md
 .claude/kb-meta.json
 ```
 
-`docs/kb/README.md` is the entry point, a table of questions and pages (a small bookshop app as the example):
+`docs/kb/README.md` is the entry point, a table of questions and pages (an invoicing SaaS for small businesses as the example):
 
 ```markdown
 | I need to understand... | Read this |
 |---|---|
-| How invoices are created, numbered and sent | [invoicing.md](invoicing.md) |
-| How books, prices and stock are modelled | [catalog.md](catalog.md) |
+| How invoices are created, numbered and sent | [billing.md](billing.md) |
+| How customer accounts, plans and payment methods are modelled | [customers.md](customers.md) |
 | How customers sign in and which roles exist | [auth.md](auth.md) |
 ```
 
@@ -31,14 +31,14 @@ docs/kb/auth.md
   "lastCommitAnalyzed": "3f9c2a1d0e5b7a64c8d1e2f3a4b5c6d7e8f90123",
   "lastUpdate": "2026-12-18",
   "mappings": [
-    { "glob": "src/invoicing/**", "page": "invoicing.md" },
-    { "glob": "src/catalog/**", "page": "catalog.md" },
+    { "glob": "src/billing/**", "page": "billing.md" },
+    { "glob": "src/customers/**", "page": "customers.md" },
     { "glob": "src/auth/**", "page": "auth.md" }
   ]
 }
 ```
 
-Pages describe the current state only, cite a file path plus a symbol (for example `src/invoicing/invoice-service.ts`, `createInvoice`) and never a line number, link to the owning file instead of restating it, and are split when they pass about 120 lines.
+Pages describe the current state only, cite a file path plus a symbol (for example `src/billing/invoice-service.ts`, `createInvoice`) and never a line number, link to the owning file instead of restating it, and are split when they pass about 120 lines.
 
 ## Install
 

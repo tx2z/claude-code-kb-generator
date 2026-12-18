@@ -17,18 +17,18 @@ commit() { git add -A && git commit -qm "$1"; }
 
 echo "# shop" > README.md; commit docs
 expect none none 0 ""
-mkdir -p src/invoicing; echo a > src/invoicing/invoice-service.ts; commit code
+mkdir -p src/billing; echo a > src/billing/invoice-service.ts; commit code
 expect uninitialised uninitialised 0 "Knowledge base not initialised: run /init-kb."
 mkdir -p .claude docs/kb; echo "{ bad" > .claude/kb-meta.json; commit meta
 expect "invalid JSON" invalid 1 ""
 printf '{"lastCommitAnalyzed":"deadbeef","mappings":[]}' > .claude/kb-meta.json; commit meta
 expect "unknown commit" invalid 1 ""
 head="$(git rev-parse HEAD)"
-printf '{"lastCommitAnalyzed":"%s","mappings":[{"glob":"src/invoicing/**","page":"invoicing.md"}]}' "$head" > .claude/kb-meta.json
-echo p > docs/kb/invoicing.md; commit kb
+printf '{"lastCommitAnalyzed":"%s","mappings":[{"glob":"src/billing/**","page":"billing.md"}]}' "$head" > .claude/kb-meta.json
+echo p > docs/kb/billing.md; commit kb
 expect ok ok 0 ""
-echo b >> src/invoicing/invoice-service.ts; commit change
+echo b >> src/billing/invoice-service.ts; commit change
 expect stale "stale 1" 1 "Knowledge base has 1 stale page(s): run /update-kb."
-echo q >> docs/kb/invoicing.md; commit page
+echo q >> docs/kb/billing.md; commit page
 expect "ok again" ok 0 ""
 exit $fail

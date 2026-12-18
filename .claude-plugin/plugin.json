@@ -1,0 +1,9 @@
+{
+  "name": "kb-generator",
+  "version": "2.0.0",
+  "description": "Builds and maintains a knowledge base (docs/kb/) that agents read instead of re-reading the code, and nudges when it falls behind.",
+  "author": { "name": "Jesús Pérez Paz" },
+  "license": "MIT",
+  "homepage": "https://github.com/tx2z/claude-code-kb-generator",
+  "repository": "https://github.com/tx2z/claude-code-kb-generator"
+}

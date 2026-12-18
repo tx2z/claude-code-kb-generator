@@ -1,0 +1,11 @@
+{
+  "name": "claude-code-kb-generator",
+  "owner": { "name": "Jesús Pérez Paz" },
+  "plugins": [
+    {
+      "name": "kb-generator",
+      "source": "./",
+      "description": "Builds and maintains a knowledge base (docs/kb/) from the code, with a freshness check."
+    }
+  ]
+}

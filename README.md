@@ -1,351 +1,125 @@
-# Claude Code Knowledge Base Generator
+# claude-code-kb-generator
 
-A comprehensive knowledge base generation system for [Claude Code](https://claude.ai/claude-code) that creates AI-optimized documentation using specialized agents.
+A Claude Code plugin that builds a small knowledge base in your repository: plain markdown pages that agents read instead of re-reading the code. It also tells you when the pages fall behind the code.
 
-## Features
+I keep one page per system, feature, integration or process. Each page names its source files and the symbols in them, so an agent can answer "how does invoicing work?" from one short file and then open only the code it needs.
 
-- **Universal Tech Stack Support** - Auto-detects React, Python, Go, Rust, Java, and 15+ frameworks
-- **Two-Layer Documentation** - AI-optimized skills + human-readable comprehensive docs
-- **Specialized Agents** - Dedicated agents for analysis, skill writing, doc writing, and migration
-- **Plan Mode Integration** - Preview all changes before applying
-- **Parallel Execution** - Multiple agents work simultaneously for faster generation
-- **Existing Docs Migration** - Automatically integrates your existing documentation
-- **Incremental Updates** - Keep KB current with git-based change detection
-
-## Requirements
-
-- [Claude Code CLI](https://claude.ai/claude-code) installed and configured
-- A codebase to document
-
-## Installation
-
-1. Clone or download this repository
-2. Copy the folders to your project's `.claude/` directory:
-
-```bash
-# From your project root
-cp -r path/to/claude-code-kb-generator/commands .claude/
-cp -r path/to/claude-code-kb-generator/knowledge-base .claude/
-```
-
-Your project structure should look like:
-```
-your-project/
-├── .claude/
-│   ├── commands/
-│   │   ├── init-kb.md
-│   │   └── update-kb.md
-│   └── knowledge-base/
-│       ├── agents/
-│       │   ├── kb-analyzer.md
-│       │   ├── kb-skill-writer.md
-│       │   ├── kb-doc-writer.md
-│       │   └── kb-refactor.md
-│       ├── config/
-│       │   ├── tech-stacks.yaml
-│       │   └── thresholds.yaml
-│       └── templates/
-│           └── universal/
-│               ├── SKILL.md.tmpl
-│               ├── domain.md.tmpl
-│               ├── pattern.md.tmpl
-│               ├── reference-index.md.tmpl
-│               └── human-doc-system.md.tmpl
-├── src/
-└── ...
-```
-
-## Optional: Optimize for Your Tech Stack
-
-After installation, you can optimize the knowledge base generator for your specific codebase. This produces more relevant documentation by understanding your project's architecture and conventions.
-
-Run this prompt in Claude Code:
+## What it creates
 
 ```
-I just installed the kb-generator commands in .claude/. Please:
-
-1. Analyze my codebase to detect my tech stack, architecture patterns, and existing documentation
-2. Read the command files in .claude/commands/ and .claude/knowledge-base/agents/
-3. Optimize each KB agent by:
-   - Updating tech-stacks.yaml with my specific framework versions and patterns
-   - Adjusting skill templates to match my project's domain terminology
-   - Configuring documentation structure based on my existing docs organization
-   - Setting complexity thresholds appropriate for my codebase size
-4. Keep the agent structure, two-layer documentation approach, and output format unchanged
-
-Show me what you'll change before applying.
+docs/kb/README.md
+docs/kb/invoicing.md
+docs/kb/catalog.md
+docs/kb/auth.md
+.claude/kb-meta.json
 ```
+
+`docs/kb/README.md` is the entry point, a table of questions and pages (a small bookshop app as the example):
+
+```markdown
+| I need to understand... | Read this |
+|---|---|
+| How invoices are created, numbered and sent | [invoicing.md](invoicing.md) |
+| How books, prices and stock are modelled | [catalog.md](catalog.md) |
+| How customers sign in and which roles exist | [auth.md](auth.md) |
+```
+
+`.claude/kb-meta.json` records the last analysed commit and which source paths belong to which page:
+
+```json
+{
+  "lastCommitAnalyzed": "3f9c2a1d0e5b7a64c8d1e2f3a4b5c6d7e8f90123",
+  "lastUpdate": "2026-12-18",
+  "mappings": [
+    { "glob": "src/invoicing/**", "page": "invoicing.md" },
+    { "glob": "src/catalog/**", "page": "catalog.md" },
+    { "glob": "src/auth/**", "page": "auth.md" }
+  ]
+}
+```
+
+Pages describe the current state only, cite a file path plus a symbol (for example `src/invoicing/invoice-service.ts`, `createInvoice`) and never a line number, link to the owning file instead of restating it, and are split when they pass about 120 lines.
+
+## Install
+
+### A. As a plugin
+
+```
+/plugin marketplace add tx2z/claude-code-kb-generator
+/plugin install kb-generator@claude-code-kb-generator
+```
+
+The skills appear namespaced as `/kb-generator:init-kb` and `/kb-generator:update-kb`. The plugin also registers the SessionStart hook.
+
+### B. Manual copy
+
+Copy the skills and the script into your project, then register the hook:
+
+```
+cp -R skills/init-kb skills/update-kb /path/to/project/.claude/skills/
+mkdir -p /path/to/project/.claude/hooks
+cp scripts/kb-status.sh /path/to/project/.claude/hooks/
+```
+
+Add this to `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/kb-status.sh --hook" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The skills are then `/init-kb` and `/update-kb`. Plugin, skill and hook formats are in the [Claude Code docs](https://code.claude.com/docs).
 
 ## Usage
 
-### Initialize Knowledge Base
+- `/init-kb` reads the README, the source tree, build and config files and existing docs, proposes a page list, and after I approve it writes the pages, the README table and `kb-meta.json`.
+- `/update-kb` reads the changes since `lastCommitAnalyzed`, proposes which pages need edits, and after approval edits only the stale parts and moves the bookmark.
+- `--dry-run` on either skill prints the plan and writes nothing.
 
-Run the initialization command to create a complete KB:
+The skills never commit, push or stage. They only run when I invoke them.
 
-```
-/init-kb
-```
+## Freshness
 
-The command will:
-1. **Analyze** your codebase (tech stack, patterns, structure)
-2. **Ask questions** about documentation preferences
-3. **Show a plan** of what will be created
-4. **Execute** with parallel agents after approval
+`scripts/kb-status.sh` is the single owner of the computation. It prints one of these states:
 
-### Update Knowledge Base
+| State | Meaning |
+|---|---|
+| `none` | no `kb-meta.json` and no code yet |
+| `uninitialised` | no `kb-meta.json`, but the project has code |
+| `invalid <reason>` | `kb-meta.json` is unreadable or `lastCommitAnalyzed` is not a commit of this repository |
+| `ok` | no page is behind |
+| `stale <N>` | N pages are behind; one `docs/kb/<page>: <paths>` line follows for each |
 
-Keep your KB current after development:
+A mapping is fine when no commit since the bookmark touches its glob, or when the newest commit touching `docs/kb/<page>` is the newest commit touching the glob or a descendant of it. Otherwise the page is stale. Only committed changes count.
 
-```
-/update-kb        # Analyze last 20 commits
-/update-kb 50     # Analyze last 50 commits
-/update-kb --dry-run  # Preview without applying
-```
+Modes:
 
-## Command Options
+- no flag: prints the state and details; exit 0 (exit 2 outside a git repository).
+- `--check`: a gate for CI, pre-push or Make; exit 0 for none, uninitialised and ok, exit 1 for invalid or stale (up to 20 stale lines, then "run /update-kb").
+- `--hook`: a nudge for SessionStart; prints one line only when uninitialised or stale, otherwise nothing; always exit 0.
 
-| Command | Description |
-|---------|-------------|
-| `/init-kb` | Full KB generation with plan mode |
-| `/init-kb --minimal` | Core structure only |
-| `/init-kb --dry-run` | Preview structure without creating |
-| `/update-kb` | Update from last 20 commits |
-| `/update-kb N` | Update from last N commits |
-| `/update-kb --dry-run` | Preview updates without applying |
+For a gate, keep a copy of the script in the repository (the manual install puts it in `.claude/hooks/`; with the plugin install, copy `scripts/kb-status.sh` there too). Make example:
 
-## Generated Structure
-
-### AI Skills (`.claude/skills/`)
-
-Concise, AI-optimized documentation (300-500 lines each):
-
-```
-.claude/skills/
-├── SKILL.md              # Master navigation index
-├── domains/              # Feature-specific knowledge
-│   ├── audio.md
-│   ├── auth.md
-│   └── ...
-├── patterns/             # Cross-cutting patterns
-│   ├── service-pattern.md
-│   └── provider-pattern.md
-├── infrastructure/       # Tools & services
-│   ├── supabase.md
-│   └── sentry.md
-├── references/           # Quick lookup tables
-│   ├── services-index.md
-│   └── components-index.md
-└── onboarding/           # Getting started guides
-    ├── quick-start.md
-    └── architecture-overview.md
+```make
+kb-check:
+	.claude/hooks/kb-status.sh --check
 ```
 
-### Human Documentation (`docs/knowledge_base/`)
+`tests/kb-status.sh` walks the script through every state in a throwaway repository.
 
-Comprehensive specifications (1000+ lines each):
+## Requirements
 
-```
-docs/knowledge_base/
-├── README.md             # Documentation index
-├── systems/              # Core system specs
-│   ├── SYS-001-audio.md
-│   └── SYS-002-auth.md
-├── features/             # Feature documentation
-├── integrations/         # Third-party integrations
-└── testing/              # Test documentation
-```
-
-## Specialized Agents
-
-### KB-Analyzer
-
-Discovers and analyzes your codebase:
-- Tech stack detection (15+ frameworks)
-- Directory structure mapping
-- Pattern detection (ServiceResponse, Provider, etc.)
-- Existing documentation discovery
-- Complexity estimation
-
-### KB-Skill-Writer
-
-Creates AI-optimized skill files:
-- Concise content (300-500 lines)
-- YAML frontmatter with metadata
-- Code examples from your codebase
-- Cross-references between skills
-- Reference indexes
-
-### KB-Doc-Writer
-
-Creates comprehensive human documentation:
-- Full specifications (1000+ lines)
-- Architecture diagrams (ASCII)
-- Sequence diagrams for flows
-- Configuration documentation
-- Troubleshooting guides
-- Changelog sections
-
-### KB-Refactor
-
-Migrates existing documentation:
-- Analyzes existing docs structure
-- Maps to new KB organization
-- Creates deprecation notices
-- Updates cross-references
-- Preserves git history
-
-## Supported Tech Stacks
-
-The generator auto-detects and adapts to:
-
-**Frontend:**
-- React, React Native, Expo
-- Next.js, Nuxt.js
-- Vue, Angular, Svelte
-
-**Backend:**
-- Node.js, Express, NestJS
-- Django, Flask, FastAPI
-- Go (Gin, Echo, Fiber)
-- Rust (Actix, Axum)
-- Java (Spring Boot)
-
-**Mobile:**
-- React Native, Expo
-- Flutter
-- Native iOS/Android
-
-See `knowledge-base/config/tech-stacks.yaml` for complete detection rules.
-
-## Configuration
-
-### Tech Stack Detection
-
-Edit `knowledge-base/config/tech-stacks.yaml` to customize:
-- Detection rules per framework
-- Default directory patterns
-- Template selection
-
-### Thresholds
-
-Edit `knowledge-base/config/thresholds.yaml` to customize:
-- Project size thresholds
-- Analysis depth settings
-- Output limits
-- When to ask for confirmation
-
-### Templates
-
-Customize templates in `knowledge-base/templates/universal/`:
-- `SKILL.md.tmpl` - Master index template
-- `domain.md.tmpl` - Domain skill template
-- `pattern.md.tmpl` - Pattern skill template
-- `human-doc-system.md.tmpl` - Human doc template
-
-## How It Works
-
-### Initialization Flow
-
-```
-/init-kb
-    │
-    ▼
-┌─────────────────┐
-│  kb-analyzer    │ ← Detect tech stack, patterns, existing docs
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  User Questions │ ← Where to put docs? Integrate existing?
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│  Plan Preview   │ ← Show what will be created
-└────────┬────────┘
-         │ (approved)
-         ▼
-┌─────────────────────────────────────────────┐
-│            Parallel Agent Execution          │
-│  ┌──────────────┐  ┌──────────────┐         │
-│  │ skill-writer │  │  doc-writer  │         │
-│  │  (domains)   │  │  (systems)   │         │
-│  └──────────────┘  └──────────────┘         │
-│  ┌──────────────┐  ┌──────────────┐         │
-│  │ skill-writer │  │  kb-refactor │         │
-│  │  (patterns)  │  │  (migration) │         │
-│  └──────────────┘  └──────────────┘         │
-└─────────────────────────────────────────────┘
-         │
-         ▼
-┌─────────────────┐
-│ Update Metadata │ ← kb-meta.json
-└─────────────────┘
-```
-
-### Update Flow
-
-```
-/update-kb
-    │
-    ▼
-┌─────────────────┐
-│ Load kb-meta    │ ← Tech stack, mappings, last commit
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│ Analyze Changes │ ← git diff since last update
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────┐
-│ Update Proposal │ ← Show affected docs
-└────────┬────────┘
-         │ (approved)
-         ▼
-┌─────────────────┐
-│ Apply Updates   │ ← Parallel skill/doc updates
-└─────────────────┘
-```
-
-## Metadata Tracking
-
-The system maintains `kb-meta.json` to track:
-- Project tech stack and framework
-- File-to-documentation mappings
-- Last analyzed commit
-- Update history
-- Integrated existing docs
-
-## Best Practices
-
-1. **Run `/init-kb` once** when setting up a new project
-2. **Run `/update-kb` regularly** after significant development
-3. **Review generated content** before committing
-4. **Customize templates** to match your documentation style
-5. **Add `<!-- MANUAL -->` markers** to preserve manual edits during updates
-
-## Contributing
-
-Contributions welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch
-3. Submit a pull request
-
-### Adding New Tech Stack Support
-
-1. Add detection rules to `config/tech-stacks.yaml`
-2. (Optional) Create stack-specific templates in `templates/stacks/`
-3. Test with a project using that stack
+Claude Code, git, bash (3.2 or newer) and perl with the core `JSON::PP` module.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) file.
-
-## References
-
-- [Claude Code Documentation](https://docs.anthropic.com/en/docs/claude-code)
-- [Agent Skills Pattern](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)
-- [Multi-Agent Architecture](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/ai-agent-design-patterns)
+MIT, see [LICENSE](LICENSE).

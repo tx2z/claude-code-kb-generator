@@ -13,8 +13,3 @@
 # Generated files
 *.log
 .cache/
-
-# Output directories (if testing locally)
-.claude/skills/
-docs/knowledge_base/
-kb-meta.json

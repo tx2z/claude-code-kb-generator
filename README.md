@@ -85,7 +85,7 @@ The skills are then `/init-kb` and `/update-kb`. Plugin, skill and hook formats 
 - `/update-kb` reads the changes since `lastCommitAnalyzed`, proposes which pages need edits, and after approval edits only the stale parts and moves the bookmark.
 - `--dry-run` on either skill prints the plan and writes nothing.
 
-The skills never commit, push or stage. They only run when I invoke them.
+The skills never commit, push or stage. I run them myself, or the agent runs them when `CLAUDE.md` asks it to, for example: "When a feature is done, before you push, run /update-kb."
 
 ## Freshness
 
